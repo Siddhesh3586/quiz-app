@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quiz App — Dimaag ki kasrat, roz thodi si</title>
+<meta name="description" content="A fast, beautiful quiz app: 6 categories, 72 questions, streaks, lifelines, a per-question timer and full answer review. No sign-up, works offline after load.">
+<meta name="theme-color" content="#0e3b39">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e3b39'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='bold' fill='%23f2b33d' text-anchor='middle'%3E?%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<header class="topbar">
+  <a class="brand" href="#" id="brandHome" aria-label="Quiz App home">
+    <span class="brand-mark" aria-hidden="true">?</span>
+    <span class="brand-text">Quiz<em>App</em></span>
+  </a>
+  <div class="top-actions">
+    <span class="pill" id="bestPill" title="Your best score">★ Best <b id="bestScore">—</b></span>
+    <button class="icon-btn" id="soundBtn" aria-label="Toggle sound" aria-pressed="true">🔊</button>
+    <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" aria-pressed="false">🌙</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- HOME -->
+  <section id="homeScreen" class="screen">
+    <div class="hero reveal">
+      <p class="kicker">Dimaag ki kasrat · roz thodi si</p>
+      <h1>How sharp<br>are you <span class="hl">today?</span></h1>
+      <p class="sub">Pick a category, beat the clock, protect your streak. 72 hand-written questions, lifelines when you are stuck, and a full review at the end — no sign-up, no ads.</p>
+      <div class="hero-stats">
+        <div><b data-count="72">0</b><span>questions</span></div>
+        <div><b data-count="6">0</b><span>categories</span></div>
+        <div><b data-count="15">0</b><span>sec / question</span></div>
+        <div><b id="playedCount" data-count="0">0</b><span>games played</span></div>
+      </div>
+    </div>
+
+    <div class="daily reveal" id="dailyCard">
+      <div class="daily-left">
+        <span class="daily-badge">☀️ Daily challenge</span>
+        <h2 id="dailyTitle">Today's 10</h2>
+        <p id="dailyText">Same 10 questions for everyone today. One shot at glory.</p>
+      </div>
+      <button class="btn btn-amber" id="dailyBtn">Play today →</button>
+    </div>
+
+    <h2 class="section-title reveal">Choose your arena</h2>
+    <div class="cats" id="catGrid" role="list"></div>
+
+    <div class="setup reveal">
+      <div class="setup-row">
+        <span class="setup-label">Questions</span>
+        <div class="seg" id="countSeg" role="group" aria-label="Number of questions">
+          <button data-n="5">5</button><button data-n="10" class="on">10</button><button data-n="15">15</button>
+        </div>
+      </div>
+      <div class="setup-row">
+        <span class="setup-label">Difficulty</span>
+        <div class="seg" id="diffSeg" role="group" aria-label="Difficulty">
+          <button data-d="easy">Easy</button><button data-d="mixed" class="on">Mixed</button><button data-d="hard">Hard</button>
+        </div>
+      </div>
+      <p class="setup-note" id="setupNote">Tap a category above to start instantly with these settings.</p>
+    </div>
+
+    <div class="history reveal" id="historyBox" hidden>
+      <div class="history-head"><h2>Recent games</h2><button class="link-btn" id="clearHistory">Clear</button></div>
+      <ul id="historyList"></ul>
+    </div>
+
+    <p class="foot reveal">Keyboard: <kbd>1</kbd>–<kbd>4</kbd> or <kbd>A</kbd>–<kbd>D</kbd> to answer · <kbd>Enter</kbd> for next · Scores stay on your device.</p>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="quizScreen" class="screen" hidden>
+    <div class="quiz-top">
+      <button class="link-btn" id="quitBtn">← Quit</button>
+      <span class="quiz-cat" id="quizCat">General Knowledge</span>
+      <span class="pill score-pill">Score <b id="scoreNow">0</b></span>
+    </div>
+    <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="quiz-meta">
+      <span id="qCounter">Question 1 of 10</span>
+      <span class="streak" id="streakBox" hidden>🔥 <b id="streakNow">0</b> streak</span>
+      <span class="timer" id="timerBox" role="timer" aria-label="Time left">15</span>
+    </div>
+    <div class="timer-track" aria-hidden="true"><div class="timer-fill" id="timerFill"></div></div>
+
+    <article class="qcard" id="qCard">
+      <span class="q-diff" id="qDiff">Easy</span>
+      <h2 id="qText"></h2>
+      <div class="options" id="options" role="group" aria-label="Answer options"></div>
+      <div class="explain" id="explain" hidden></div>
+      <button class="btn btn-primary btn-next" id="nextBtn" hidden>Next question →</button>
+    </article>
+
+    <div class="lifelines">
+      <button class="life" id="fiftyBtn"><span>50:50</span><small>remove two</small></button>
+      <button class="life" id="hintBtn"><span>💡 Hint</span><small>one clue</small></button>
+      <button class="life" id="skipBtn"><span>⏭ Skip</span><small>no penalty</small></button>
+    </div>
+    <p class="hint-line" id="hintLine" hidden></p>
+  </section>
+
+  <!-- RESULT -->
+  <section id="resultScreen" class="screen" hidden>
+    <div class="result-card">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 140 140" aria-hidden="true">
+          <circle class="ring-bg" cx="70" cy="70" r="60"></circle>
+          <circle class="ring-fg" id="ringFg" cx="70" cy="70" r="60"></circle>
+        </svg>
+        <div class="ring-center"><b id="resultPct">0%</b><span id="resultFrac">0/10</span></div>
+      </div>
+      <h2 id="resultTitle">Well played!</h2>
+      <p class="result-sub" id="resultSub"></p>
+      <div class="result-stats">
+        <div><b id="rScore">0</b><span>points</span></div>
+        <div><b id="rStreak">0</b><span>best streak</span></div>
+        <div><b id="rTime">0s</b><span>avg / question</span></div>
+        <div><b id="rBest">—</b><span>all-time best</span></div>
+      </div>
+      <div class="result-actions">
+        <button class="btn btn-primary" id="againBtn">↻ Play again</button>
+        <button class="btn btn-ghost" id="homeBtn">Categories</button>
+        <button class="btn btn-ghost" id="shareBtn">Copy result</button>
+      </div>
+      <p class="share-note" id="shareNote" role="status"></p>
+    </div>
+    <h2 class="section-title">Review your answers</h2>
+    <div id="reviewList"></div>
+  </section>
+</main>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<script src="script.js"></script>
+</body>
+</html>
