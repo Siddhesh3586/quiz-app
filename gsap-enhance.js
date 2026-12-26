@@ -1,11 +1,13 @@
-/* GSAP Enhance — shared premium animation layer for Siddhesh's sites.
+/* GSAP Enhance — Quiz App "Game-Show Stage" animation personality.
+   Contestants buzzing in: elements pop with back.out bounce, staggered;
+   marquee bulbs twinkle; answer pads buzz in per question; the
+   scoreboard digit pops when the score changes.
    Safe by design:
    - No GSAP (CDN fail / offline)  -> does nothing, site works as before.
    - prefers-reduced-motion        -> does nothing.
-   - Never hides content via CSS; initial states are set by GSAP only.
-   - Transform/opacity only. No scroll-jacking, no pinning, no blur/filter.
-   - Never animates canvas, editors, inputs, video/ASCII stages, app screens,
-     or elements the site's own .reveal system already handles.
+   - Never hides content via CSS; initial states are set by GSAP only,
+     always cleared on complete, plus a 4s safety sweep.
+   - Transform/opacity only. No scroll-jacking, pinning, blur or filter.
    - Idempotent: a second run is a no-op. */
 (function () {
   "use strict";
@@ -20,124 +22,128 @@
   var hasST = typeof window.ScrollTrigger !== "undefined";
   if (hasST) gsap.registerPlugin(window.ScrollTrigger);
 
-  var fine = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
-
-  /* Elements we must never touch: app stages, canvases, editors, inputs,
-     inactive SPA views/screens, dialogs, and the site's own .reveal items. */
-  var EXCLUDE =
-    "canvas, textarea, input, select, [contenteditable], [hidden], " +
-    ".studio, .stage, .stage-wrap, .controls, .editor, .code-editor, " +
-    ".screen, .view, .sheet, .modal, .auth-sheet, dialog, .reveal";
-
-  function excluded(el) {
-    return !el || (el.closest && el.closest(EXCLUDE));
+  var animated = [];
+  function pop(targets, vars) {
+    if (!targets || (targets.length !== undefined && !targets.length)) return;
+    var list = targets.length !== undefined ? Array.prototype.slice.call(targets) : [targets];
+    list.forEach(function (el) { if (animated.indexOf(el) === -1) animated.push(el); });
+    vars = vars || {};
+    vars.clearProps = vars.clearProps || "transform,opacity,visibility";
+    /* Suspend CSS transitions so they don't fight GSAP's transforms;
+       restored (with any reveal transition-delay) when the pop ends. */
+    list.forEach(function (el) { el.style.transition = "none"; });
+    var done = vars.onComplete;
+    vars.onComplete = function () {
+      list.forEach(function (el) { el.style.transition = ""; el.style.transitionDelay = ""; });
+      if (done) done();
+    };
+    gsap.from(list, vars);
   }
-  function pick(sel, root) {
-    var list = (root || document).querySelectorAll(sel);
-    var out = [];
-    for (var i = 0; i < list.length; i++) if (!excluded(list[i])) out.push(list[i]);
-    return out;
-  }
-  function visible(el) {
-    var r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  }
+  /* Safety net: nothing may stay hidden, whatever happens mid-animation. */
+  setTimeout(function () {
+    animated.forEach(function (el) {
+      if (el && gsap.getProperty(el, "opacity") === 0) {
+        gsap.set(el, { clearProps: "transform,opacity,visibility" });
+        el.style.transition = ""; el.style.transitionDelay = "";
+      }
+    });
+  }, 4000);
 
   function run() {
-    /* ---------- 1. Header / nav entrance ---------- */
-    var header = document.querySelector("header");
-    if (header && visible(header)) {
-      gsap.from(header, { y: -18, autoAlpha: 0, duration: 0.7, ease: "power3.out", clearProps: "transform,opacity,visibility" });
-    }
+    /* ---------- 1. Stage fascia drops in ---------- */
+    var header = document.querySelector(".topbar");
+    if (header) pop(header, { y: -22, autoAlpha: 0, duration: 0.55, ease: "back.out(1.6)" });
 
-    /* ---------- 2. Hero entrance ----------
-       Active SPA view/screen heroes are allowed (PyForge home, VIRALCUT home);
-       inactive ones stay untouched. */
-    var hero = document.querySelector(".hero") ||
-      document.querySelector(".view.is-active .hero, .screen.active .hero") ||
-      document.querySelector(".view.is-active, .screen.active");
-    if (hero) {
-      var bits = [];
-      var h1 = hero.querySelector("h1");
-      if (h1 && !h1.classList.contains("reveal")) bits.push(h1);
-      var subs = hero.querySelectorAll(":scope > p, .hero-sub, .subtitle, .lede, .tagline");
-      for (var i = 0; i < subs.length && bits.length < 4; i++) {
-        if (!subs[i].classList.contains("reveal")) bits.push(subs[i]);
-      }
-      var ctas = hero.querySelectorAll(".hero-cta, .cta-row, .hero-actions, .btn-row");
-      for (var j = 0; j < ctas.length && bits.length < 6; j++) {
-        if (!ctas[j].classList.contains("reveal")) bits.push(ctas[j]);
-      }
-      bits = bits.filter(visible);
-      if (bits.length) {
-        gsap.from(bits, {
-          y: 28, autoAlpha: 0, duration: 0.85, stagger: 0.1,
-          ease: "power3.out", delay: 0.08, clearProps: "transform,opacity,visibility"
+    /* ---------- 2. Hero: spotlight sweep + headline buzz-in ----------
+       The bulbs strip sweeps/twinkles (finite, ends fully visible)
+       while kicker, headline and sub pop like contestants buzzing in. */
+    var bulbs = document.querySelector(".stage-bulbs");
+    if (bulbs) {
+      gsap.fromTo(bulbs,
+        { x: -14, autoAlpha: 0.25 },
+        { x: 0, autoAlpha: 1, duration: 0.9, ease: "power2.out",
+          clearProps: "transform,opacity,visibility" });
+      gsap.to(bulbs, {
+        autoAlpha: 0.45, duration: 0.32, delay: 1.0,
+        yoyo: true, repeat: 5, ease: "sine.inOut",
+        clearProps: "opacity,visibility"
+      });
+    }
+    var heroBits = document.querySelectorAll(".hero .kicker, .hero h1, .hero .sub");
+    pop(heroBits, {
+      y: 30, scale: 0.92, autoAlpha: 0, duration: 0.7,
+      stagger: 0.12, delay: 0.1, ease: "back.out(1.9)"
+    });
+    pop(document.querySelectorAll(".hero-stats > div"), {
+      y: 22, scale: 0.8, autoAlpha: 0, duration: 0.55,
+      stagger: 0.09, delay: 0.45, ease: "back.out(2.2)"
+    });
+
+    /* ---------- 3. Daily marquee card + category podiums buzz in ---------- */
+    var daily = document.getElementById("dailyCard");
+    if (daily) {
+      pop(daily, {
+        y: 34, scale: 0.95, autoAlpha: 0, duration: 0.65,
+        delay: 0.55, ease: "back.out(1.7)"
+      });
+    }
+    var cats = document.querySelectorAll("#catGrid .cat");
+    if (cats.length) {
+      if (hasST) {
+        cats.forEach(function (el) {
+          el.style.transition = "none";
+          if (animated.indexOf(el) === -1) animated.push(el);
         });
-      }
-    }
-
-    /* ---------- 3. Scroll reveals (sections' headings + cards) ----------
-       Skips .reveal (site's own system) and all excluded zones.
-       once:true, transform/opacity only — zero ongoing cost after entry. */
-    if (hasST) {
-      var targets = pick(
-        "main section > h2, .section-head, .card, .panel, .tile, " +
-        ".feature-card, .price-card, .pricing-card, .stat, .skill-tile"
-      ).filter(function (el) {
-        return visible(el) && !(hero && hero.contains(el));
-      });
-      /* De-dupe nested matches (a .panel inside a .card etc.). */
-      targets = targets.filter(function (el, idx) {
-        return !targets.some(function (other, j) { return j !== idx && other.contains(el); });
-      });
-      if (targets.length) {
-        gsap.set(targets, { y: 26, autoAlpha: 0 });
-        window.ScrollTrigger.batch(targets, {
-          start: "top 92%",
+        gsap.set(cats, { y: 30, scale: 0.9, autoAlpha: 0 });
+        window.ScrollTrigger.batch(cats, {
+          start: "top 94%",
           once: true,
           onEnter: function (batch) {
             gsap.to(batch, {
-              y: 0, autoAlpha: 1, duration: 0.8, stagger: 0.07,
-              ease: "power3.out", overwrite: true,
-              clearProps: "transform,opacity,visibility"
+              y: 0, scale: 1, autoAlpha: 1, duration: 0.6, stagger: 0.09,
+              ease: "back.out(2)", overwrite: true,
+              clearProps: "transform,opacity,visibility",
+              onComplete: function () {
+                batch.forEach(function (el) {
+                  el.style.transition = ""; el.style.transitionDelay = "";
+                });
+              }
             });
           }
         });
-        /* Safety net: anything still hidden after 4s (e.g. layout shift)
-           is force-shown. Content must never stay invisible. */
-        setTimeout(function () {
-          targets.forEach(function (el) {
-            if (gsap.getProperty(el, "opacity") === 0) {
-              gsap.set(el, { clearProps: "transform,opacity,visibility" });
-            }
-          });
-        }, 4000);
-      }
-
-      /* ---------- 4. Subtle parallax on decorative glows ---------- */
-      var orbs = pick(".orb, .glow, .blob, .hero-glow, .bg-glow").filter(visible);
-      orbs.slice(0, 4).forEach(function (orb) {
-        gsap.to(orb, {
-          yPercent: 18, ease: "none",
-          scrollTrigger: { trigger: orb.parentElement || document.body, start: "top bottom", end: "bottom top", scrub: 0.6 }
+      } else {
+        pop(cats, {
+          y: 30, scale: 0.9, autoAlpha: 0, duration: 0.6,
+          stagger: 0.09, delay: 0.7, ease: "back.out(2)"
         });
-      });
+      }
     }
 
-    /* ---------- 5. Magnetic primary buttons (desktop only) ---------- */
-    if (fine) {
-      var btns = pick(".btn-primary, .cta-primary, a.btn, button.btn").filter(visible).slice(0, 10);
-      btns.forEach(function (btn) {
-        var xTo = gsap.quickTo(btn, "x", { duration: 0.35, ease: "power3.out" });
-        var yTo = gsap.quickTo(btn, "y", { duration: 0.35, ease: "power3.out" });
-        btn.addEventListener("pointermove", function (e) {
-          var r = btn.getBoundingClientRect();
-          xTo((e.clientX - r.left - r.width / 2) * 0.18);
-          yTo((e.clientY - r.top - r.height / 2) * 0.28);
+    /* ---------- 4. Answer buzzer pads buzz in per question ----------
+       script.js rebuilds #options for every question; watch for that
+       and pop the fresh pads in staggered, like buzzers lighting up.
+       Purely decorative: pads are clickable throughout. */
+    var options = document.getElementById("options");
+    if (options && typeof MutationObserver !== "undefined") {
+      new MutationObserver(function () {
+        var pads = options.querySelectorAll(".opt");
+        if (!pads.length) return;
+        pop(pads, {
+          y: 18, scale: 0.94, autoAlpha: 0, duration: 0.45,
+          stagger: 0.07, ease: "back.out(2.4)"
         });
-        btn.addEventListener("pointerleave", function () { xTo(0); yTo(0); });
-      });
+      }).observe(options, { childList: true });
+    }
+
+    /* ---------- 5. Scoreboard digit pops when the score changes ---------- */
+    var score = document.getElementById("scoreNow");
+    if (score && typeof MutationObserver !== "undefined") {
+      new MutationObserver(function () {
+        gsap.fromTo(score,
+          { scale: 1.45 },
+          { scale: 1, duration: 0.45, ease: "back.out(3)",
+            clearProps: "transform" });
+      }).observe(score, { childList: true, characterData: true, subtree: true });
     }
   }
 
